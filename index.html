@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Ciclo de Estudos Pro</title>
+  
+  <!-- Bibliotecas -->
+  <script src="https://unpkg.com/react@17/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@17/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet" />
+  
+  <style>
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+    .blink { animation: blink 1s infinite; }
+    body { 
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+      background-color: #f3f4f6;
+    }
+    .safe-area { padding-top: env(safe-area-inset-top); }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    function App() {
+      const [studyMinutes, setStudyMinutes] = useState(25);
+      const [shortBreakMinutes, setShortBreakMinutes] = useState(5);
+      const [longBreakMinutes, setLongBreakMinutes] = useState(15);
+      
+      const [timeLeft, setTimeLeft] = useState(25 * 60);
+      const [isRunning, setIsRunning] = useState(false);
+      const [mode, setMode] = useState("study");
+      const [cycles, setCycles] = useState(0);
+      const timerRef = useRef(null);
+
+      // Sincroniza tempo inicial
+      useEffect(() => {
+        if (!isRunning) {
+          const mins = mode === "study" ? studyMinutes : (mode === "short" ? shortBreakMinutes : longBreakMinutes);
+          setTimeLeft(mins * 60);
+        }
+      }, [studyMinutes, shortBreakMinutes, longBreakMinutes, mode, isRunning]);
+
+      useEffect(() => {
+        if (isRunning) {
+          timerRef.current = setInterval(() => {
+            setTimeLeft(prev => {
+              if (prev <= 1) {
+                clearInterval(timerRef.current);
+                handleEnd();
+                return 0;
+              }
+              return prev - 1;
+            });
+          }, 1000);
+        } else {
+          clearInterval(timerRef.current);
+        }
+        return () => clearInterval(timerRef.current);
+      }, [isRunning]);
+
+      const handleEnd = () => {
+        setIsRunning(false);
+        if (mode === "study") {
+          const newCycles = cycles + 1;
+          setCycles(newCycles);
+          setMode(newCycles % 4 === 0 ? "long" : "short");
+          navigator.vibrate && navigator.vibrate([200, 100, 200]);
+        } else {
+          setMode("study");
+        }
+      };
+
+      const format = (s) => {
+        const m = Math.floor(s / 60).toString().padStart(2, '0');
+        const sec = (s % 60).toString().padStart(2, '0');
+        return `${m}:${sec}`;
+      };
+
+      const isCritical = mode === "study" && timeLeft <= 900; // 15 min
+
+      return (
+        <div className="min-h-screen safe-area flex flex-col items-center justify-center p-4">
+          <div className="w-full max-w-2xl bg-white rounded-3xl shadow-2xl overflow-hidden border-b-8 border-blue-600">
+            
+            <div className="p-8 text-center">
+              <h1 className="text-2xl font-bold text-gray-400 uppercase tracking-widest mb-2">
+                {mode === "study" ? "Sessão de Foco" : "Pausa para Descanso"}
+              </h1>
+              
+              <div className={`text-8xl md:text-9xl font-mono font-bold my-10 transition-colors ${isCritical ? 'text-red-500 blink' : 'text-gray-800'}`}>
+                {format(timeLeft)}
+              </div>
+
+              <div className="flex flex-wrap justify-center gap-4 mb-10">
+                <button onClick={() => setIsRunning(!isRunning)} className={`flex-1 min-w-[140px] py-5 rounded-2xl text-xl font-bold text-white shadow-lg transition active:scale-95 ${isRunning ? 'bg-yellow-500' : 'bg-green-500'}`}>
+                  {isRunning ? "PAUSAR" : "INICIAR"}
+                </button>
+                <button onClick={() => {setIsRunning(false); setCycles(0); setMode("study")}} className="flex-1 min-w-[140px] py-5 rounded-2xl text-xl font-bold bg-gray-200 text-gray-700 active:scale-95">
+                  RESETAR
+                </button>
+              </div>
+
+              <div className="grid grid-cols-3 gap-4 bg-gray-50 p-6 rounded-2xl">
+                <div className="text-center">
+                  <span className="block text-xs text-gray-400 uppercase font-bold">Estudo</span>
+                  <input type="number" value={studyMinutes} onChange={e => setStudyMinutes(Number(e.target.value))} className="w-full bg-transparent text-center text-2xl font-bold text-blue-600 focus:outline-none" />
+                </div>
+                <div className="text-center border-x border-gray-200">
+                  <span className="block text-xs text-gray-400 uppercase font-bold">P. Curta</span>
+                  <input type="number" value={shortBreakMinutes} onChange={e => setShortBreakMinutes(Number(e.target.value))} className="w-full bg-transparent text-center text-2xl font-bold text-blue-600 focus:outline-none" />
+                </div>
+                <div className="text-center">
+                  <span className="block text-xs text-gray-400 uppercase font-bold">P. Longa</span>
+                  <input type="number" value={longBreakMinutes} onChange={e => setLongBreakMinutes(Number(e.target.value))} className="w-full bg-transparent text-center text-2xl font-bold text-blue-600 focus:outline-none" />
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-blue-600 p-4 text-center text-white font-bold">
+              CICLOS CONCLUÍDOS: {cycles}
+            </div>
+          </div>
+          
+          <p className="mt-6 text-gray-400 text-sm">Faltando 15:00, o cronômetro ficará vermelho e pulsante.</p>
+        </div>
+      );
+    }
+
+    ReactDOM.render(<App />, document.getElementById('root'));
+  </script>
+</body>
+</html>
